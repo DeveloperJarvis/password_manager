@@ -30,8 +30,17 @@
 # --------------------------------------------------
 # __init__ MODULE
 # --------------------------------------------------
-
+"""
+Authentication & abuse-prevention layer
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from .authenticator import Authenticator
+from .rate_limiter import AuthRateLimiter
 
+
+__all__ = [
+    "Authenticator",
+    "AuthRateLimiter",
+]

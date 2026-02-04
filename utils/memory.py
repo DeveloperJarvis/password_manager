@@ -30,8 +30,30 @@
 # --------------------------------------------------
 # memory MODULE
 # --------------------------------------------------
+"""
+Best-effort memory hygiene helpers.
 
+NOTE:
+Python does not guarantee secure memory wiping.
+These utilities reduce exposure but are not a
+replacement for OS-level secure memory.
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from typing import MutableSequence
+from utils.constants import MEMORY_CLEAR_PASSES
 
+
+def secure_clear(buffer: MutableSequence) -> None:
+    """
+    Attemp to overwrite sensitive data in memory.
+
+    This is best-effort only and should be used for:
+    - Password buffers
+    - Derived keys (short-lived)
+    """
+
+    for _ in range(MEMORY_CLEAR_PASSES):
+        for i in range(len(buffer)):
+            buffer[i] = 0

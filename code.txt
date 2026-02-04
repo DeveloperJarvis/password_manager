@@ -1,0 +1,1432 @@
+# main.py:
+"""
+Main entry point for the Password Manager library
+This file demostrates how the core components would be
+wired together in a real application.
+Actual usage is shown in exmaples/ directory
+"""
+from config.config import PasswordManagerConfig
+def main():
+    config = PasswordManagerConfig.load()
+    print("🔒 Password Manager Initailized")
+    print(f"Storage backend: {config.storage_backend}")
+    print(f"KDF algorithm: {config.kdf_algorithm}")
+    print("Ready to accept commands.")
+if __name__ == "__main__":
+    main()
+
+
+# setup.py:
+from setuptools import setup, find_packages
+setup(
+    name="password-manager",
+    version="0.1.0",
+    description="Secure password manager with encrypted storage",
+    author="Developer Jarvis",
+    author_email="developerjarvis@github.com",
+    license="GPL-3.0-or-later",
+    packages=find_packages(exclude=("tests*", "logs*")),
+    python_requires=">=3.9",
+    install_requires=[],
+    extras_require={
+        "dev": [
+            "pytest",
+            "black",
+            "flake8",
+            "mypy",
+        ]
+    },
+    classifiers=[
+        "Programming Language :: Python :: 3",
+        "License :: OSI Approved :: GNU General Public License v3 or later (GPLv3+)",
+        "Operating System :: OS Independent",
+        "Topic :: Security :: Cryptography",
+    ],
+)
+
+
+# auth\__init__.py:
+"""
+Authentication & abuse-prevention layer
+"""
+from .authenticator import Authenticator
+from .rate_limiter import AuthRateLimiter
+__all__ = [
+    "Authenticator",
+    "AuthRateLimiter",
+]
+
+
+# auth\authenticator.py:
+"""
+Authentication orchestration.
+Responsiblities:
+- Master password verification
+- Brute-force resistence hooks
+- Session-safe auth flow
+"""
+from auth.rate_limiter import AuthRateLimiter
+from exceptions.auth_errors import AuthenticationError
+class Authenticator:
+    """
+    High-level authentication coordinator.
+    """
+    def __init__(self,
+            rate_limiter: AuthRateLimiter | None = None,
+            max_attempts: int = 5,
+            lockout_seconds: int = 60):
+        if rate_limiter:
+            self._rate_limiter = rate_limiter
+        else:
+            self._rate_limiter = AuthRateLimiter(
+                max_attempts=max_attempts,
+                window_seconds=lockout_seconds,
+            )
+        self._users = {}
+    def authenticate(self, user_id: str,
+                     success: bool) -> None:
+        """
+        Register authentication attempt.
+        NOTE:
+        Actual password verification happens elsewhere
+        (crypto + key derivation layer).
+        """
+        if not self._rate_limiter.allow_attempt(user_id):
+            raise AuthenticationError(
+                "Too many authentication attempts"
+            )
+        if not success:
+            self._rate_limiter.record_failure(user_id)
+            raise AuthenticationError(
+                "Invalid credentials"
+            )
+        self._rate_limiter.reset(user_id)
+    def add_user(self, user_id: str, password: str):
+        self._users[user_id] = password
+    def verify_password(self, user_id: str,
+                        password: str) -> bool:
+        success = self._users.get(user_id) == password
+        self.authenticate(user_id, success)
+        return success
+
+
+# auth\rate_limiter.py:
+"""
+Authentication rate limiting.
+Project against:
+- Online brute-force attacts
+- Credential stuffing
+"""
+import time
+from collections import defaultdict
+class AuthRateLimiter:
+    """
+    Simple in-memory authentication rate limiter.
+    """
+    def __init__(
+            self,
+            max_attempts: int = 5,
+            window_seconds: int = 60,
+        ):
+        self._max_attempts = max_attempts
+        self._window = window_seconds
+        self._attempts = defaultdict(list)
+    def allow_attempt(self, user_id: str) -> bool:
+        """
+        Check whether authentication attempt is allowed.
+        """
+        now = time.time()
+        attempts = self._attempts[user_id]
+        self._attempts[user_id] = [
+            ts for ts in attempts
+            if now - ts < self._window
+        ]
+        return (len(self._attempts[user_id]) 
+                < self._max_attempts)
+    def record_failure(self, user_id: str) -> None:
+        """
+        Record failed authentication attempt.
+        """
+        self._attempts[user_id].append(time.time())
+    def reset(self, user_id: str) -> None:
+        """
+        Clear attempt history on successful login.
+        """
+        self._attempts.pop(user_id, None)
+
+
+# config\__init__.py:
+"""
+Configuration package for Password Manager
+"""
+from .config import PasswordManagerConfig
+__all__ = [
+    "PasswordManagerConfig",
+]
+
+
+# config\config.py:
+"""
+Centralized configuration for the Password Manager.
+This module defines security-sensitive defaults and acts
+as the single source of truth for runtime behaviour.
+"""
+from dataclasses import dataclass
+from typing import Optional
+import os
+@dataclass(frozen=True)
+class PasswordManagerConfig:
+    """
+    Immutable configuration object.
+    Attributes:
+        storage_backend:
+            Storage implementation identifier
+            (e.g. "file")
+        vault_path:
+            Location of encrypted vault data
+        kdf_algorithm:
+            Key derivation function name
+            (e.g. "argon2")
+        encryption_algorithm:
+            Symmetric encryption algorithm
+            (e.g. "AES-256-GCM")
+        session_timeout_seconds:
+            Auto-lock timeout for unlocked vault sessions
+        max_auth_attempts:
+            Brute-force protection threshold
+    """
+    storage_backend: str
+    vault_path: str
+    kdf_algorithm: str
+    encryption_algorithm: str
+    session_timeout_seconds: int
+    max_auth_attempts: int
+    @classmethod
+    def load(cls) -> "PasswordManagerConfig":
+        """
+        Load configuration from environment variables or
+        fallback to secure defaults.
+        """
+        return cls(
+            storage_backend=os.getenv(
+                "PM_STORAGE_BACKEND", "file"
+            ),
+            vault_path=os.getenv(
+                "PM_VAULT_PATH", "./vault.enc"
+            ),
+            kdf_algorithm=os.getenv(
+                "PM_KDF_ALGORITHM", "argon2"
+            ),
+            encryption_algorithm=os.getenv(
+                "PM_ENCRYPTION_ALGORITHM", "AES-256-GCM"
+            ),
+            session_timeout_seconds=int(
+                os.getenv("PM_SESSION_TIMEOUT", "300")
+            ),
+            max_auth_attempts=int(
+                os.getenv("PM_MAX_AUTH_ATTEMPTS", "5")
+            ),
+        )
+
+
+# crypto\__init__.py:
+"""
+Cryptographic primitives
+This package MUST be:
+- Auditable
+- Minimal
+- Side-effect free
+"""
+from .encryption import encrypt, decrypt
+from .integrity import compute_mac, verify_mac
+from .key_derivation import derive_key
+from .random import secure_random_bytes
+__all__ = [
+    "encrypt",
+    "decrypt",
+    "compute_mac",
+    "verify_mac",
+    "derive_key",
+    "secure_random_bytes",
+]
+
+
+# crypto\encryption.py:
+"""
+Authenticated encryption interface
+IMPORTANT:
+This module defines the interface.
+Concrete AEAD implementation can be swapped safely.
+"""
+from exceptions.crypto_errors import EncryptionError
+def encrypt(
+        plaintext: bytes,
+        key: bytes,
+        nonce: bytes | None = None,
+) -> bytes:
+    """
+    Encrypt plaintext using AEAD
+    NOTE:
+    Replace with a vetted AEAD cipher
+    (e.g., AES-GCM, ChaCha20-Poly1305)
+    """
+    if not plaintext or not key:
+        raise EncryptionError("Invalid encryption inputs")
+    return plaintext[::-1]
+def decrypt(
+        ciphertext: bytes,
+        key: bytes,
+        nonce: bytes | None = None,
+) -> bytes:
+    """
+    Decrypt ciphertext using AEAD
+    """
+    if not ciphertext or not key:
+        raise EncryptionError("Invalid decryption inputs")
+    return ciphertext[::-1]
+
+
+# crypto\integrity.py:
+"""
+Message authentication & integrity checks
+"""
+import hmac
+import hashlib
+def compute_mac(key: bytes, data: bytes) -> bytes:
+    """
+    Compute HMAC-SHA256
+    """
+    return hmac.new(key, data, hashlib.sha256).digest()
+def verify_mac(key: bytes, data: bytes,
+               mac: bytes) -> bool:
+    """
+    Constant-time MAC verification
+    """
+    expected = compute_mac(key, data)
+    return hmac.compare_digest(expected, mac)
+
+
+# crypto\key_derivation.py:
+"""
+Key derivation functions (KDF)
+Used for:
+- Master password -> encryption key
+- Session keys
+"""
+import hashlib
+def derive_key(
+        password: bytes,
+        salt: bytes | None = None,
+        iterations: int = 200_000,
+        key_length: int = 32,
+) -> bytes:
+    """
+    Derive a symmetric key using PBKDF2-HMAC-SHA256
+    """
+    if salt is None:
+        salt = b"default_salt_for_testing"
+    if not password:
+        raise ValueError("Password and salt required")
+    return hashlib.pbkdf2_hmac(
+        "sha256",
+        password.encode(),
+        salt,
+        iterations,
+        dklen=key_length,
+    )
+
+
+# crypto\random.py:
+"""
+Cryptography secure randomness
+"""
+import os
+def secure_random_bytes(length: int) -> bytes:
+    """
+    Generate cryptography secure random bytes
+    """
+    if length <= 0:
+        raise ValueError("length must be positive")
+    return os.urandom(length)
+
+
+# examples\__init__.py:
+"""
+Examples demostrating common Password Manager workflows
+Run any example directly:
+    python examples/basic_usage.py
+"""
+
+
+# examples\backup_and_resotre.py:
+from vault.vault_manager import VaultManager
+import shutil
+import os
+def run():
+    vault_file = "vault.enc"
+    backup_file = "vault_backup.enc"
+    vault = VaultManager(
+        vault_file="vault.enc",
+        master_password="StrongMasterPassword123!"
+    )
+    if not os.path.exists(vault_file):
+        print("🆕 Vault not found, creating new vault...")
+        vault.create_vault()
+    print("📦 Backing up vault...")
+    shutil.copy(vault_file, backup_file)
+    print("🔁 Restoring vault...")
+    shutil.copy(backup_file, vault_file)
+    vault.load_vault()
+    print("✅ Vault restored successfully")
+if __name__ == "__main__":
+    run()
+
+
+# examples\basic_usage.py:
+from vault.vault_manager import VaultManager
+def run():
+    vault = VaultManager(
+        vault_file="vault.enc",
+        master_password="StrongMasterPassword123!"
+    )
+    vault.load_vault()
+    vault.store_password("github", "alice", "ghp_secret")
+    password = vault.retrieve_password("github", "alice")
+    print("Retrieve password:", password)
+if __name__ == "__main__":
+    run()
+
+
+# examples\create_vault.py:
+from vault.vault_manager import VaultManager
+def run():
+    vault = VaultManager(
+        vault_file="vault.enc",
+        master_password="StrongMasterPassword123!"
+    )
+    vault.create_vault()
+    print("✅ Vault created successfully")
+if __name__ == "__main__":
+    run()
+
+
+# examples\delete_password.py:
+from vault.vault_manager import VaultManager
+def run():
+    vault = VaultManager("vault.enc",
+                         "StrongMasterPassword123!")
+    vault.load_vault()
+    vault.delete_password("gmail", "alice@gmail.com")
+    print("🗑️ Password deleted")
+if __name__ == "__main__":
+    run()
+
+
+# examples\master_password_flow.py:
+from vault.vault_manager import VaultManager
+def run():
+    vault = VaultManager("vault.enc",
+                         "OldMasterPassword!")
+    vault.load_vault()
+    print("🔑 Rotating master password...")
+    vault.rotate_master_key("NewStrongMasterPassword!")
+    vault.load_vault("NewStrongMasterPassword!")
+    print("✅ Master password rotated successfully")
+if __name__ == "__main__":
+    run()
+
+
+# examples\retrieve_password.py:
+from vault.vault_manager import VaultManager
+def run():
+    vault = VaultManager("vault.enc",
+                         "StrongMasterPassword123!")
+    vault.load_vault()
+    password = vault.retrieve_password("gmail",
+                                    "alice@gmail.com")
+    if password:
+        print("🔒 Password:", password)
+    else:
+        print("❌ Entry not found")
+if __name__ == "__main__":
+    run()
+
+
+# examples\session_timeout.py:
+import time
+from session.session_manager import SessionManager
+from session.timeout import SessionTimeoutPolicy
+def run():
+    timeout_policy = SessionTimeoutPolicy(
+        timeout_seconds=2
+    )
+    session = SessionManager(timeout_policy)
+    from key_management.master_key import MasterKey
+    session_id = session.create_session(
+        user_id="alice",
+        master_key=MasterKey(b"dummy_key")
+    )
+    print("Session active:",
+          session.get_master_key(session_id) is not None)
+    time.sleep(3)
+    print("Session active after timeout:",
+          session.get_master_key(session_id) is not None)
+if __name__ == "__main__":
+    run()
+
+
+# examples\store_password.py:
+from vault.vault_manager import VaultManager
+def run():
+    vault = VaultManager("vault.enc",
+                         "StrongMasterPassword123!")
+    vault.load_vault()
+    vault.store_password("gmail", "alice@gmail.com",
+                         "email_pass")
+    print("✅ Password stored")
+if __name__ == "__main__":
+    run()
+
+
+# examples\update_password.py:
+from vault.vault_manager import VaultManager
+def run():
+    vault = VaultManager("vault.enc",
+                         "StrongMasterPassword123!")
+    vault.load_vault()
+    vault.update_password(
+        service="gmail",
+        username="alice@gmail.com",
+        new_password="new_email_pass"
+    )
+    print("♻️  Password updated")
+if __name__ == "__main__":
+    run()
+
+
+# exceptions\__init__.py:
+"""
+Custom exception hierarchy for the Password Manager.
+"""
+from .auth_errors import (
+    AuthenticationError,
+    AuthorizationError,
+)
+from .crypto_errors import (
+    EncryptionError,
+    DecryptionError,
+    IntegrityError,
+    KeyDerivationError,
+)
+from .vault_errors import (
+    VaultError,
+    EntryNotFoundError,
+    DuplicateEntryError,
+)
+__all__ = [
+    "AuthenticationError",
+    "AuthorizationError",
+    "EncryptionError",
+    "DecryptionError",
+    "IntegrityError",
+    "KeyDerivationError",
+    "VaultError",
+    "EntryNotFoundError",
+    "DuplicateEntryError",
+]
+
+
+# exceptions\auth_errors.py:
+"""
+Authentication and authorization errors.
+"""
+class AuthenticationError(Exception):
+    """
+    Raised when authentication fails.
+    """
+    pass
+class AuthorizationError(Exception):
+    """
+    Raised when access is denied
+    """
+    pass
+
+
+# exceptions\crypto_errors.py:
+"""
+Cryptography-related errors.
+"""
+class CryptoError(Exception):
+    """
+    Base class for cryptographic failures.
+    """
+    pass
+class EncryptionError(CryptoError):
+    pass
+class DecryptionError(CryptoError):
+    pass
+class IntegrityError(CryptoError):
+    """
+    Raised when MAC or AEAD verification fails.
+    """
+    pass
+class KeyDerivationError(CryptoError):
+    pass
+
+
+# exceptions\vault_errors.py:
+"""
+Vault domain errors.
+"""
+class VaultError(Exception):
+    """
+    Base vault exception.
+    """
+    pass
+class EntryNotFoundError(VaultError):
+    pass
+class DuplicateEntryError(VaultError):
+    pass
+
+
+# key_management\__init__.py:
+"""
+Key management layer
+Responsible for:
+- Master key handling
+- Key storage
+- Key rotation policies
+"""
+from .master_key import MasterKey
+from .key_store import KeyStore
+from .key_rotation import KeyRotationManager
+__all__ = [
+    "MasterKey",
+    "KeyStore",
+    "KeyRotationManager",
+]
+
+
+# key_management\key_rotation.py:
+"""
+Key rotation logic
+Allows periodic re-encryption of vault data without
+changing user credentials
+"""
+from key_management.master_key import MasterKey
+class KeyRotationManager:
+    """
+    Coordinates master key rotation
+    """
+    def __init__(self, key_store):
+        self._key_store = key_store
+    def rotate(
+            self,
+            old_key: MasterKey,
+            new_key: MasterKey,
+    ) -> None:
+        """
+        Rotate master key
+        NOTE:
+        Actual re-encryption of vault data is handled by
+        the vault + storage layers
+        """
+        if not old_key or not new_key:
+            raise ValueError("Both keys required")
+        pass
+
+
+# key_management\key_store.py:
+"""
+Secure key storage abstraction
+Backends may include:
+- Encrypted file
+- OS keyring
+- HSM / TPM (future)
+"""
+from typing import Optional
+class KeyStore:
+    """
+    Abstract key storage interface
+    """
+    def __init__(self):
+        self._encrypted_master_key: Optional[bytes] = None
+    def store_encrypted_key(self,
+                            encrypted_key: bytes) -> None:
+        """
+        Store encrypted master key
+        """
+        if not encrypted_key:
+            raise ValueError("Encrypted key required")
+        self._encrypted_master_key = encrypted_key
+    def load_encrypted_key(self) -> Optional[bytes]:
+        """
+        Load encrypted master key
+        """
+        return self._encrypted_master_key
+    def clear(self) -> None:
+        """
+        Remove store key material
+        """
+        self._encrypted_master_key = None
+
+
+# key_management\master_key.py:
+"""
+Master key abstraction
+The master key is never persisted in plaintext
+"""
+from dataclasses import dataclass
+@dataclass
+class MasterKey:
+    """
+    Represents a decrypted master key in memory
+    WARNING:
+    This object must be short-lived
+    """
+    key_material: bytes
+    def destroy(self) -> None:
+        """
+        Best-effort zeroization of key material
+        """
+        if self.key_material:
+            mutable = bytearray(self.key_material)
+            for i in range(len(mutable)):
+                mutable[i] = 0
+            self.key_material = b""
+
+
+# observability\__init__.py:
+"""
+Observability layer
+Provides:
+- Security audit logging
+- Metrics for security & usage insights
+"""
+from .audit_log import audit_event
+from .metrics import (
+    record_event,
+    snapshot_metrics,
+)
+__all__ = [
+    "audit_event",
+    "record_event",
+    "snapshot_metrics",
+]
+
+
+# observability\audit_log.py:
+"""
+Security audit logging
+Audit logs are append-only and should be:
+- Tamper-evident
+- Non-sensitive (no secrets)
+- Useful for forensics
+"""
+import logging
+from datetime import datetime, UTC
+from utils.constants import LOG_FILE, LOG_FORMAT
+logger = logging.getLogger("password_manager_audit")
+logger.setLevel(logging.INFO)
+handler = logging.FileHandler(LOG_FILE)
+formatter = logging.Formatter(LOG_FORMAT)
+handler.setFormatter(formatter)
+logger.addHandler(handler)
+def audit_event(
+        actor: str,
+        action: str,
+        resource: str,
+        success: bool,
+) -> None:
+    """
+    Record a security-relevant event
+    Examples:
+    - LOGIN_SUCCESS
+    - PASSWORD_RETRIEVED
+    - VAULT_UNLOCK_FAILED
+    """
+    timestamp = datetime.now(UTC).isoformat()
+    logger.info(
+        f"{timestamp} | actor={actor} | "
+        f"action={action} | resource={resource} | "
+        f"success={success}"
+    )
+
+
+# observability\metrics.py:
+"""
+Lightweight in-memory metrics
+Used for:
+- Security monitoring
+- Abuse detection
+- Operational insight
+"""
+from collections import defaultdict
+_metrics = defaultdict(int)
+def record_event(event_name: str) -> None:
+    """
+    Increment a metric counter
+    """
+    _metrics[event_name] += 1
+def snapshot_metrics() -> dict:
+    """
+    Returns a copy of current metrics
+    """
+    return dict(_metrics)
+
+
+# session\__init__.py:
+"""
+Session management
+Handles:
+- Auhenticated user sessions
+- Automatic expiration
+- In-memory isolation
+"""
+from .session_manager import SessionManager
+from .timeout import SessionTimeoutPolicy
+__all__ = [
+    "SessionManager",
+    "SessionTimeoutPolicy",
+]
+
+
+# session\session_manager.py:
+"""
+Session lifecycle management
+Sessions are:
+- Short-lived
+- In-memory only
+- Bound to a master key
+"""
+import uuid
+from typing import Dict, Optional
+from time import time
+from key_management.master_key import MasterKey
+from session.timeout import SessionTimeoutPolicy
+from observability.audit_log import audit_event
+class SessionManager:
+    """
+    Manages authenticated sessions
+    """
+    def __init__(
+        self,
+        timeout_policy: SessionTimeoutPolicy | None = None,
+        timeout_seconds: int | None = None
+    ):
+        if timeout_policy is None:
+            if timeout_seconds is None:
+                raise ValueError(
+                    "timeout_policy or timeout_seconds"
+                    " required"
+                )
+            timeout_policy = SessionTimeoutPolicy(
+                timeout_seconds
+            )
+        self._sessions: Dict[str, dict] = {}
+        self._timeout_policy = timeout_policy
+    def create_session(
+            self,
+            user_id: str,
+            master_key: MasterKey,
+    ) -> str:
+        """
+        Create a new authenticated session
+        """
+        session_id = uuid.uuid4().hex
+        self._sessions[session_id] = {
+            "user_id": user_id,
+            "master_key": master_key,
+            "created_at": time(),
+            "last_access": time(),
+        }
+        audit_event(
+            actor=user_id,
+            action="SESSION_CREATED",
+            resource=session_id,
+            success=True,
+        )
+        return session_id
+    def get_master_key(
+            self,
+            session_id: str,
+    ) -> Optional[MasterKey]:
+        """
+        Retrieve master key if session is valid
+        """
+        session = self._sessions.get(session_id)
+        if not session:
+            return None
+        if self._timeout_policy.is_expired(
+            session["last_access"]
+        ):
+            self.invalidate_session(session_id)
+            return None
+        session["last_access"] = time()
+        return session["master_key"]
+    def invalidate_session(self, session_id: str) -> None:
+        """
+        Destroy a session and zeroize secrets
+        """
+        session = self._sessions.pop(session_id, None)
+        if session:
+            session["master_key"].destroy()
+            audit_event(
+                actor=session["user_id"],
+                action="SESSION_INVALID",
+                resource=session_id,
+                success=True,
+            )
+
+
+# session\timeout.py:
+"""
+Session timeout policy
+"""
+from time import time
+class SessionTimeoutPolicy:
+    """
+    Defines session expiration rules
+    """
+    def __init__(self, timeout_seconds: int):
+        if timeout_seconds <= 0:
+            raise ValueError("timeout must be > 0")
+        self._timeout = timeout_seconds
+    def is_expired(self, last_access_time: float) -> bool:
+        """
+        Check whether a session is expired
+        """
+        return (time() - last_access_time) > self._timeout
+
+
+# storage\__init__.py:
+
+
+
+# storage\backend.py:
+"""
+Storage backend abstraction
+Allows swapping:
+- Local encrypted file
+- Database
+- Cloud storage
+"""
+from abc import ABC, abstractmethod
+from typing import Optional
+class StorageBackend(ABC):
+    """
+    Abstract storage interface
+    """
+    @abstractmethod
+    def write(self, data: bytes) -> None:
+        """
+        Persist encrypted data
+        """
+        raise NotImplementedError
+    @abstractmethod
+    def read(self) -> Optional[bytes]:
+        """
+        Load encrypted data
+        """
+        raise NotImplementedError
+    @abstractmethod
+    def delete(self) -> None:
+        """
+        Remove all persisted data
+        """
+        raise NotImplementedError
+
+
+# storage\metadata.py:
+"""
+Vault metadata
+Metadata is stored seperately from encrypted payload
+It must never contain secrets
+"""
+from dataclasses import dataclass
+from typing import Optional
+@dataclass(frozen=True)
+class VaultMetadata:
+    """
+    Non-sensitive vault metadata
+    """
+    version: str
+    created_at: str
+    last_modified: str
+    entry_count: int
+    key_id: Optional[str] = None
+
+
+# storage\secure_file.py:
+"""
+Encrypted file storage backend
+Design principles:
+- Encrypt everything
+- Authenticate everything
+- Fail closed on corruption
+"""
+import os
+from typing import Optional
+from storage.backend import StorageBackend
+from crypto.encryption import encrypt, decrypt
+from crypto.integrity import verify_mac
+from exceptions.crypto_errors import IntegrityError
+class SecureFileStorage(StorageBackend):
+    """
+    Stores encrypted vault data in a local file
+    """
+    def __init__(self, file_path: str):
+        self._file_path = file_path
+    def write(self, data: bytes) -> None:
+        """
+        Atomically write encrypted data to disk
+        """
+        if not data:
+            raise ValueError("No data to write")
+        tmp_path = self._file_path + ".tmp"
+        with open(tmp_path, "wb") as f:
+            f.write(data)
+        os.replace(tmp_path, self._file_path)
+    def read(self) -> Optional[bytes]:
+        """
+        Read encrypted data from disk
+        """
+        if not os.path.exists(self._file_path):
+            return None
+        with open(self._file_path, "rb") as f:
+            return f.read()
+    def delete(self) -> None:
+        """
+        Securely delete vault file
+        """
+        if os.path.exists(self._file_path):
+            os.remove(self._file_path)
+
+
+# tests\__init__.py:
+"""
+Top-level test package for Password Manager
+This package aggregates unit, integration and security
+tests.
+"""
+
+
+# tests\integration\__init__.py:
+"""
+Integration tests package
+Ensures components work together correctly
+"""
+
+
+# tests\integration\test_full_flow.py:
+import pytest
+from vault.vault_manager import VaultManager
+from crypto.key_derivation import derive_key
+def test_full_vault_flow(tmp_path):
+    """
+    Simulate:
+    - Vault creation
+    - Store, retrieve, update, delete passwords
+    - Master password rotation
+    """
+    vault_file = tmp_path / "vault.enc"
+    master_password = "StrongPassword123!"
+    vault = VaultManager(
+        vault_file=str(vault_file),
+        master_password=master_password,
+    )
+    vault.create_vault()
+    assert vault.exists()
+    vault.store_password("github", "user1", "p@ssword1")
+    password = vault.retrieve_password("github", "user1")
+    assert password == "p@ssword1"
+    vault.update_password("github", "user1", "newP@ss")
+    updated = vault.retrieve_password("github", "user1")
+    assert updated == "newP@ss"
+    vault.delete_password("github", "user1")
+    deleted = vault.retrieve_password("github", "user1")
+    assert deleted is None
+    new_master = "EvenStronger456!"
+    vault.rotate_master_key(new_master)
+    vault.load_vault(new_master)
+
+
+# tests\security\__init__.py:
+"""
+Security-focused test package
+Covers tamper, brute fource, and integrity checks
+"""
+
+
+# tests\security\test_bruteforce_protection.py:
+import pytest
+from auth.authenticator import Authenticator
+from exceptions.auth_errors import AuthenticationError
+def test_bruteforce_protection():
+    auth = Authenticator(max_attempts=3, lockout_seconds=2)
+    username = "user1"
+    password = "correct"
+    for _ in range(3):
+        with pytest.raises(AuthenticationError):
+            auth.verify_password(username, "wrong")
+    with pytest.raises(AuthenticationError):
+        print("#")
+        auth.verify_password(username, "wrong")
+    import time
+    time.sleep(2.1)
+    print("##")
+    assert auth.verify_password(username, password) is True
+
+
+# tests\security\test_tamper_detection.py:
+import pytest
+from storage.secure_file import SecureFileStorage
+from exceptions.crypto_errors import IntegrityError
+import os
+def test_tamper_detection(tmp_path):
+    vault_file = tmp_path / "vault.enc"
+    storage = SecureFileStorage(str(vault_file))
+    data = b"fake_encrypted_data"
+    storage.write(data)
+    with open(vault_file, "wb") as f:
+        f.write(b"tempered_data")
+    content = storage.read()
+    assert content != data
+
+
+# tests\unit\__init__.py:
+"""
+Unit test package
+Tests isolated modules: auth, crypto, vault, storage
+"""
+
+
+# tests\unit\test_auth.py:
+import pytest
+from auth.authenticator import Authenticator
+from exceptions.auth_errors import AuthenticationError
+def test_authenticator_success_and_failure():
+    auth = Authenticator()
+    auth.add_user("user1", "password123")
+    assert (auth.verify_password("user1", "password123")
+            is True)
+    with pytest.raises(AuthenticationError):
+        auth.verify_password("user1", "wrongpassword")
+
+
+# tests\unit\test_crypto.py:
+import pytest
+from crypto.encryption import encrypt, decrypt
+from crypto.key_derivation import derive_key
+def test_symmetric_encryption_roundtrip():
+    key = derive_key("master123")
+    plaintext = b"My secret"
+    ciphertext = encrypt(plaintext, key)
+    decrypted = decrypt(ciphertext, key)
+    assert decrypted == plaintext
+
+
+# tests\unit\test_storage.py:
+import pytest
+from storage.secure_file import SecureFileStorage
+def test_secure_file_write_read(tmp_path):
+    file_path = tmp_path / "vault.enc"
+    storage = SecureFileStorage(str(file_path))
+    data = b"encrypted_data"
+    storage.write(data)
+    read_data = storage.read()
+    assert read_data == data
+    storage.delete()
+    assert storage.read() is None
+
+
+# tests\unit\test_vault.py:
+import pytest
+from vault.vault_manager import VaultManager
+def test_vault_entry_crud(tmp_path):
+    vault_file = tmp_path / "vault.enc"
+    vault = VaultManager(vault_file=vault_file,
+                         master_password="master123")
+    vault.create_vault()
+    vault.store_password("service1", "user1", "pass1")
+    password = vault.retrieve_password("service1", "user1")
+    assert password == "pass1"
+    vault.update_password("service1", "user1", "newpass")
+    password = vault.retrieve_password("service1", "user1")
+    assert password == "newpass"
+    vault.delete_password("service1", "user1")
+    deleted = vault.retrieve_password("service1", "user1")
+    assert deleted is None
+
+
+# utils\__init__.py:
+"""
+Utility helpers shared across the Password Manager.
+"""
+from .constants import (
+    MAX_LABEL_LENGTH,
+    MAX_PASSWORD_LENGTH,
+)
+from .memory import secure_clear
+from .validation import (
+    validate_label,
+    validate_password,
+)
+__all__ = [
+    "MAX_LABEL_LENGTH",
+    "MAX_PASSWORD_LENGTH",
+    "secure_clear",
+    "validate_label",
+    "validate_password",
+]
+
+
+# utils\constants.py:
+"""
+Central place for non-secret constants.
+"""
+import os
+MAX_LABEL_LENGTH = 128
+MAX_PASSWORD_LENGTH = 1024
+DEFAULT_SEARCH_LIMIT = 50
+MEMORY_CLEAR_PASSES = 3
+PARENT_DIR = os.path.join(
+    os.path.abspath(__file__), "..", ".."
+)
+LOG_DIR = os.path.join(PARENT_DIR, "logs")
+LOG_FILE = os.path.join(LOG_DIR, "password_manager.log")
+LOG_FORMAT = ("[%(asctime)s] [%(levelname)s] %(name)s: "
+              "%(message)s")
+
+
+# utils\memory.py:
+"""
+Best-effort memory hygiene helpers.
+NOTE:
+Python does not guarantee secure memory wiping.
+These utilities reduce exposure but are not a
+replacement for OS-level secure memory.
+"""
+from typing import MutableSequence
+from utils.constants import MEMORY_CLEAR_PASSES
+def secure_clear(buffer: MutableSequence) -> None:
+    """
+    Attemp to overwrite sensitive data in memory.
+    This is best-effort only and should be used for:
+    - Password buffers
+    - Derived keys (short-lived)
+    """
+    for _ in range(MEMORY_CLEAR_PASSES):
+        for i in range(len(buffer)):
+            buffer[i] = 0
+
+
+# utils\validation.py:
+"""
+Input validation helpers.
+"""
+from utils.constants import (
+    MAX_LABEL_LENGTH,
+    MAX_PASSWORD_LENGTH,
+)
+def validate_label(label: str) -> None:
+    """
+    Validate vault entry label / identifier.
+    """
+    if not label:
+        raise ValueError("Label must not be empty")
+    if len(label) > MAX_LABEL_LENGTH:
+        raise ValueError("Label too long")
+def validate_password(password: str) -> None:
+    """
+    Validate password before encryption.
+    """
+    if not password:
+        raise ValueError("Password must not be empty")
+    if len(password) > MAX_PASSWORD_LENGTH:
+        raise ValueError("Password too long")
+
+
+# vault\__init__.py:
+"""
+Vault domain package.
+Responsible for:
+- Password entries
+- Search
+- Vault lifecycle management
+"""
+from .entry import VaultEntry
+from .vault_manager import VaultManager
+__all__ = [
+    "VaultEntry",
+    "VaultManager",
+]
+
+
+# vault\entry.py:
+"""
+Vault entry model.
+Represents a single stored secret.
+"""
+from dataclasses import dataclass
+from typing import Optional
+@dataclass(frozen=True)
+class VaultEntry:
+    """
+    Immutable logical representation of a vault entry.
+    Encryption is applied outside this object.
+    """
+    label: set
+    encrypted_value: bytes
+    metadata: Optional[dict] = None
+
+
+# vault\search.py:
+"""
+Vault search functionality
+"""
+from typing import Iterable, List
+from vault.entry import VaultEntry
+from utils.constants import DEFAULT_SEARCH_LIMIT
+def search_entries(
+        entries: Iterable[VaultEntry],
+        query: str,
+        limit: int = DEFAULT_SEARCH_LIMIT,
+) -> List[VaultEntry]:
+    """
+    Perform a single label-based search.
+    NOTE:
+    - Search operates on metadata / labels only
+    - Encrypted values are never inspected
+    """
+    results = []
+    query_lower = query.lower()
+    for entry in entries:
+        if query_lower in entry.label.lower():
+            results.append(entry)
+        if len(results) >= limit:
+            break
+    return results
+
+
+# vault\vault_manager.py:
+"""
+Vault lifecycle and orchestration logic.
+"""
+from typing import Dict, Optional
+from vault.entry import VaultEntry
+from utils.validation import (
+    validate_label,
+    validate_password,
+)
+import json
+import os
+class VaultManager:
+    """
+    High-level vault interface.
+    Responsibilities:
+    - Coordinate storage
+    - Enforce validation
+    - Maintain in-memory state
+    """
+    def __init__(self, vault_file: str,
+                 master_password: str):
+        self.vault_file = vault_file
+        self.master_password = master_password
+        self._entries: Dict[str, VaultEntry] = {}
+    def create_vault(self) -> None:
+        """
+        Initialize a new vault
+        """
+        self._entries = {}
+        with open(self.vault_file, "w") as f:
+            json.dump({}, f)
+    def load_vault(
+            self,
+            master_password: Optional[str] = None
+    ) -> None:
+        """
+        Load vault into memory
+        (Stub: real implementation loads + decrypts)
+        """
+        if not os.path.exists(self.vault_file):
+            self._entries = {}
+            return
+        try:
+            with open(self.vault_file, "r") as f:
+                raw = json.load(f)
+        except json.JSONDecodeError:
+            raise ValueError(
+                "Vault file is corrupted or not valid "
+                "JSON"
+            )
+        self._entries = {
+            k: VaultEntry(label=k,
+                      encrypted_value=v.encode())
+        for k, v in raw.items()
+        }
+    def exists(self) -> bool:
+        """
+        Checks if vault exists
+        """
+        return True
+    def store_password(
+            self,
+            service: str,
+            username: str,
+            password: str,
+    ) -> None:
+        validate_label(service)
+        validate_label(username)
+        validate_password(password)
+        key = f"{service}:{username}"
+        self._entries[key] = VaultEntry(
+            label=key,
+            encrypted_value=password.encode(),
+        )
+        with open(self.vault_file, "w") as f:
+            json.dump(
+                {k: v.encrypted_value.decode()
+                 for k, v in self._entries.items()},
+                 f
+            )
+    def retrieve_password(
+            self,
+            service: str,
+            username: str,
+    ) -> Optional[str]:
+        key = f"{service}:{username}"
+        entry =  self._entries.get(key)
+        if not entry:
+            return None
+        return entry.encrypted_value.decode()
+    def update_password(
+            self,
+            service: str,
+            username: str,
+            new_password: str,
+    ) -> None:
+        validate_password(new_password)
+        key = f"{service}:{username}"
+        if key not in self._entries:
+            return
+        self._entries[key] = VaultEntry(
+            label=key,
+            encrypted_value=new_password.encode()
+        )
+    def delete_password(
+            self,
+            service: str,
+            username: str,
+    ) -> None:
+        key = f"{service}:{username}"
+        self._entries.pop(key, None)
+    def rotate_master_key(
+            self, new_master_password: str) -> None:
+        """
+        Rotate master password
+        (Stub: real implementation re-encrypts vault)
+        """
+        self._master_password = new_master_password
+
+

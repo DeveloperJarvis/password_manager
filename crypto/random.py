@@ -30,8 +30,20 @@
 # --------------------------------------------------
 # random MODULE
 # --------------------------------------------------
-
+"""
+Cryptography secure randomness
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+import os
 
+
+def secure_random_bytes(length: int) -> bytes:
+    """
+    Generate cryptography secure random bytes
+    """
+    if length <= 0:
+        raise ValueError("length must be positive")
+    
+    return os.urandom(length)

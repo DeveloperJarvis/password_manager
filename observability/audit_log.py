@@ -30,8 +30,48 @@
 # --------------------------------------------------
 # audit_log MODULE
 # --------------------------------------------------
+"""
+Security audit logging
 
+Audit logs are append-only and should be:
+- Tamper-evident
+- Non-sensitive (no secrets)
+- Useful for forensics
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+import logging
+from datetime import datetime, UTC
+from utils.constants import LOG_FILE, LOG_FORMAT
 
+logger = logging.getLogger("password_manager_audit")
+logger.setLevel(logging.INFO)
+
+handler = logging.FileHandler(LOG_FILE)
+formatter = logging.Formatter(LOG_FORMAT)
+handler.setFormatter(formatter)
+logger.addHandler(handler)
+
+
+def audit_event(
+        actor: str,
+        action: str,
+        resource: str,
+        success: bool,
+) -> None:
+    """
+    Record a security-relevant event
+
+    Examples:
+    - LOGIN_SUCCESS
+    - PASSWORD_RETRIEVED
+    - VAULT_UNLOCK_FAILED
+    """
+    timestamp = datetime.now(UTC).isoformat()
+
+    logger.info(
+        f"{timestamp} | actor={actor} | "
+        f"action={action} | resource={resource} | "
+        f"success={success}"
+    )

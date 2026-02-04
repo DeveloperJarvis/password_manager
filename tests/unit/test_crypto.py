@@ -34,4 +34,15 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+import pytest
+from crypto.encryption import encrypt, decrypt
+from crypto.key_derivation import derive_key
 
+
+def test_symmetric_encryption_roundtrip():
+    key = derive_key("master123")
+    plaintext = b"My secret"
+    ciphertext = encrypt(plaintext, key)
+    decrypted = decrypt(ciphertext, key)
+    assert decrypted == plaintext
+    

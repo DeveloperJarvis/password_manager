@@ -30,8 +30,64 @@
 # --------------------------------------------------
 # secure_file MODULE
 # --------------------------------------------------
+"""
+Encrypted file storage backend
 
+Design principles:
+- Encrypt everything
+- Authenticate everything
+- Fail closed on corruption
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+import os
+from typing import Optional
 
+from storage.backend import StorageBackend
+from crypto.encryption import encrypt, decrypt
+from crypto.integrity import verify_mac
+from exceptions.crypto_errors import IntegrityError
+
+
+# --------------------------------------------------
+# secure file storage
+# --------------------------------------------------
+class SecureFileStorage(StorageBackend):
+    """
+    Stores encrypted vault data in a local file
+    """
+
+    def __init__(self, file_path: str):
+        self._file_path = file_path
+    
+    def write(self, data: bytes) -> None:
+        """
+        Atomically write encrypted data to disk
+        """
+        if not data:
+            raise ValueError("No data to write")
+        
+        tmp_path = self._file_path + ".tmp"
+
+        with open(tmp_path, "wb") as f:
+            f.write(data)
+        
+        os.replace(tmp_path, self._file_path)
+    
+    def read(self) -> Optional[bytes]:
+        """
+        Read encrypted data from disk
+        """
+        if not os.path.exists(self._file_path):
+            return None
+        
+        with open(self._file_path, "rb") as f:
+            return f.read()
+    
+    def delete(self) -> None:
+        """
+        Securely delete vault file
+        """
+        if os.path.exists(self._file_path):
+            os.remove(self._file_path)

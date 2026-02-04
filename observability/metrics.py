@@ -30,8 +30,32 @@
 # --------------------------------------------------
 # metrics MODULE
 # --------------------------------------------------
+"""
+Lightweight in-memory metrics
 
+Used for:
+- Security monitoring
+- Abuse detection
+- Operational insight
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from collections import defaultdict
 
+
+_metrics = defaultdict(int)
+
+
+def record_event(event_name: str) -> None:
+    """
+    Increment a metric counter
+    """
+    _metrics[event_name] += 1
+
+
+def snapshot_metrics() -> dict:
+    """
+    Returns a copy of current metrics
+    """
+    return dict(_metrics)

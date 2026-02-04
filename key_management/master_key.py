@@ -30,8 +30,36 @@
 # --------------------------------------------------
 # master_key MODULE
 # --------------------------------------------------
+"""
+Master key abstraction
 
+The master key is never persisted in plaintext
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from dataclasses import dataclass
 
+
+# --------------------------------------------------
+# master key
+# --------------------------------------------------
+@dataclass
+class MasterKey:
+    """
+    Represents a decrypted master key in memory
+
+    WARNING:
+    This object must be short-lived
+    """
+    key_material: bytes
+
+    def destroy(self) -> None:
+        """
+        Best-effort zeroization of key material
+        """
+        if self.key_material:
+            mutable = bytearray(self.key_material)
+            for i in range(len(mutable)):
+                mutable[i] = 0
+            self.key_material = b""

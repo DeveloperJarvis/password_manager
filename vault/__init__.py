@@ -30,8 +30,22 @@
 # --------------------------------------------------
 # __init__ MODULE
 # --------------------------------------------------
+"""
+Vault domain package.
 
+Responsible for:
+- Password entries
+- Search
+- Vault lifecycle management
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from .entry import VaultEntry
+from .vault_manager import VaultManager
 
+
+__all__ = [
+    "VaultEntry",
+    "VaultManager",
+]

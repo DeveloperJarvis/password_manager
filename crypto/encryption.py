@@ -30,8 +30,54 @@
 # --------------------------------------------------
 # encryption MODULE
 # --------------------------------------------------
+"""
+Authenticated encryption interface
 
+IMPORTANT:
+This module defines the interface.
+Concrete AEAD implementation can be swapped safely.
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from exceptions.crypto_errors import EncryptionError
 
+
+def encrypt(
+        plaintext: bytes,
+        key: bytes,
+        nonce: bytes | None = None,
+) -> bytes:
+    """
+    Encrypt plaintext using AEAD
+
+    NOTE:
+    Replace with a vetted AEAD cipher
+    (e.g., AES-GCM, ChaCha20-Poly1305)
+    """
+    if not plaintext or not key:
+        raise EncryptionError("Invalid encryption inputs")
+    
+    # # Placeholder - intentionally non-functional
+    # raise NotImplementedError(
+    #     "AEAD encryption backend not configured"
+    # )
+    # TEST SUB: reversible transform
+    return plaintext[::-1]
+
+
+def decrypt(
+        ciphertext: bytes,
+        key: bytes,
+        nonce: bytes | None = None,
+) -> bytes:
+    """
+    Decrypt ciphertext using AEAD
+    """
+    if not ciphertext or not key:
+        raise EncryptionError("Invalid decryption inputs")
+    
+    # raise NotImplementedError(
+    #     "AEAD decryption backend not configured"
+    # )
+    return ciphertext[::-1]

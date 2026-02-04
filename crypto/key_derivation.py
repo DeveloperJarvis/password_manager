@@ -30,8 +30,38 @@
 # --------------------------------------------------
 # key_derivation MODULE
 # --------------------------------------------------
+"""
+Key derivation functions (KDF)
 
+Used for:
+- Master password -> encryption key
+- Session keys
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+import hashlib
 
+
+def derive_key(
+        password: bytes,
+        salt: bytes | None = None,
+        iterations: int = 200_000,
+        key_length: int = 32,
+) -> bytes:
+    """
+    Derive a symmetric key using PBKDF2-HMAC-SHA256
+    """
+    if salt is None:
+        salt = b"default_salt_for_testing"
+
+    if not password:
+        raise ValueError("Password and salt required")
+    
+    return hashlib.pbkdf2_hmac(
+        "sha256",
+        password.encode(),
+        salt,
+        iterations,
+        dklen=key_length,
+    )

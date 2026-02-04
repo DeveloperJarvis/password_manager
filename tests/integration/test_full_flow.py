@@ -34,4 +34,45 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+import pytest
+from vault.vault_manager import VaultManager
+from crypto.key_derivation import derive_key
 
+
+def test_full_vault_flow(tmp_path):
+    """
+    Simulate:
+    - Vault creation
+    - Store, retrieve, update, delete passwords
+    - Master password rotation
+    """
+    vault_file = tmp_path / "vault.enc"
+    master_password = "StrongPassword123!"
+    vault = VaultManager(
+        vault_file=str(vault_file),
+        master_password=master_password,
+    )
+
+    # Create vault
+    vault.create_vault()
+    assert vault.exists()
+
+    # Store password
+    vault.store_password("github", "user1", "p@ssword1")
+    password = vault.retrieve_password("github", "user1")
+    assert password == "p@ssword1"
+
+    # Update password
+    vault.update_password("github", "user1", "newP@ss")
+    updated = vault.retrieve_password("github", "user1")
+    assert updated == "newP@ss"
+
+    # Delete password
+    vault.delete_password("github", "user1")
+    deleted = vault.retrieve_password("github", "user1")
+    assert deleted is None
+    
+    # Rotate master password
+    new_master = "EvenStronger456!"
+    vault.rotate_master_key(new_master)
+    vault.load_vault(new_master)

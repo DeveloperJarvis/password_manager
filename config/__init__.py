@@ -30,8 +30,14 @@
 # --------------------------------------------------
 # __init__ MODULE
 # --------------------------------------------------
-
+"""
+Configuration package for Password Manager
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from .config import PasswordManagerConfig
 
+__all__ = [
+    "PasswordManagerConfig",
+]

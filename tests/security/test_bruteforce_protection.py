@@ -34,4 +34,31 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+import pytest
+from auth.authenticator import Authenticator
+from exceptions.auth_errors import AuthenticationError
 
+
+def test_bruteforce_protection():
+    auth = Authenticator(max_attempts=3, lockout_seconds=2)
+    username = "user1"
+    password = "correct"
+
+    # 3 failed attempts
+    for _ in range(3):
+        with pytest.raises(AuthenticationError):
+            print("#")
+            auth.verify_password(username, "wrong")
+        
+    # Locked out on 4th attempt
+    with pytest.raises(AuthenticationError):
+        print("#")
+        auth.verify_password(username, "wrong")
+    
+    # Wait and retry with correct password
+    # Add user first
+    auth.add_user(username, password)
+    import time
+    time.sleep(2.1)
+    print("##")
+    assert auth.verify_password(username, password) is True

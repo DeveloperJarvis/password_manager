@@ -30,8 +30,37 @@
 # --------------------------------------------------
 # search MODULE
 # --------------------------------------------------
-
+"""
+Vault search functionality
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from typing import Iterable, List
+from vault.entry import VaultEntry
+from utils.constants import DEFAULT_SEARCH_LIMIT
 
+
+def search_entries(
+        entries: Iterable[VaultEntry],
+        query: str,
+        limit: int = DEFAULT_SEARCH_LIMIT,
+) -> List[VaultEntry]:
+    """
+    Perform a single label-based search.
+
+    NOTE:
+    - Search operates on metadata / labels only
+    - Encrypted values are never inspected
+    """
+
+    results = []
+    query_lower = query.lower()
+
+    for entry in entries:
+        if query_lower in entry.label.lower():
+            results.append(entry)
+        if len(results) >= limit:
+            break
+    
+    return results

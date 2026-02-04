@@ -30,8 +30,27 @@
 # --------------------------------------------------
 # __init__ MODULE
 # --------------------------------------------------
-
+"""
+Utility helpers shared across the Password Manager.
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from .constants import (
+    MAX_LABEL_LENGTH,
+    MAX_PASSWORD_LENGTH,
+)
+from .memory import secure_clear
+from .validation import (
+    validate_label,
+    validate_password,
+)
 
+
+__all__ = [
+    "MAX_LABEL_LENGTH",
+    "MAX_PASSWORD_LENGTH",
+    "secure_clear",
+    "validate_label",
+    "validate_password",
+]

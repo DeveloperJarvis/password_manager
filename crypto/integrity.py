@@ -30,8 +30,27 @@
 # --------------------------------------------------
 # integrity MODULE
 # --------------------------------------------------
-
+"""
+Message authentication & integrity checks
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+import hmac
+import hashlib
 
+
+def compute_mac(key: bytes, data: bytes) -> bytes:
+    """
+    Compute HMAC-SHA256
+    """
+    return hmac.new(key, data, hashlib.sha256).digest()
+
+
+def verify_mac(key: bytes, data: bytes,
+               mac: bytes) -> bool:
+    """
+    Constant-time MAC verification
+    """
+    expected = compute_mac(key, data)
+    return hmac.compare_digest(expected, mac)

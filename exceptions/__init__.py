@@ -30,8 +30,37 @@
 # --------------------------------------------------
 # __init__ MODULE
 # --------------------------------------------------
-
+"""
+Custom exception hierarchy for the Password Manager.
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from .auth_errors import (
+    AuthenticationError,
+    AuthorizationError,
+)
+from .crypto_errors import (
+    EncryptionError,
+    DecryptionError,
+    IntegrityError,
+    KeyDerivationError,
+)
+from .vault_errors import (
+    VaultError,
+    EntryNotFoundError,
+    DuplicateEntryError,
+)
 
+
+__all__ = [
+    "AuthenticationError",
+    "AuthorizationError",
+    "EncryptionError",
+    "DecryptionError",
+    "IntegrityError",
+    "KeyDerivationError",
+    "VaultError",
+    "EntryNotFoundError",
+    "DuplicateEntryError",
+]

@@ -30,8 +30,51 @@
 # --------------------------------------------------
 # crypto_errors MODULE
 # --------------------------------------------------
-
+"""
+Cryptography-related errors.
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+
+
+# --------------------------------------------------
+# crypto error
+# --------------------------------------------------
+class CryptoError(Exception):
+    """
+    Base class for cryptographic failures.
+    """
+    pass
+
+
+# --------------------------------------------------
+# encryption error
+# --------------------------------------------------
+class EncryptionError(CryptoError):
+    pass
+
+
+# --------------------------------------------------
+# decryption error
+# --------------------------------------------------
+class DecryptionError(CryptoError):
+    pass
+
+
+# --------------------------------------------------
+# integrity error
+# --------------------------------------------------
+class IntegrityError(CryptoError):
+    """
+    Raised when MAC or AEAD verification fails.
+    """
+    pass
+
+
+# --------------------------------------------------
+# key derivation error
+# --------------------------------------------------
+class KeyDerivationError(CryptoError):
+    pass
 

@@ -30,7 +30,12 @@
 # --------------------------------------------------
 # __init__ MODULE
 # --------------------------------------------------
+"""
+Top-level test package for Password Manager
 
+This package aggregates unit, integration and security
+tests.
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------

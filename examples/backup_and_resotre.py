@@ -34,4 +34,39 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from vault.vault_manager import VaultManager
+import shutil
+import os
+
+
+def run():
+    vault_file = "vault.enc"
+    backup_file = "vault_backup.enc"
+
+    vault = VaultManager(
+        vault_file="vault.enc",
+        master_password="StrongMasterPassword123!"
+    )
+
+    # Ensure vault exists
+    if not os.path.exists(vault_file):
+        print("🆕 Vault not found, creating new vault...")
+        vault.create_vault()
+        # # simulate persisted vault file
+        # with open(vault_file, "wb") as f:
+        #     f.write(b"stub_encrypted_vault")
+
+    print("📦 Backing up vault...")
+    shutil.copy(vault_file, backup_file)
+
+    print("🔁 Restoring vault...")
+    shutil.copy(backup_file, vault_file)
+
+    
+    vault.load_vault()
+    print("✅ Vault restored successfully")
+
+
+if __name__ == "__main__":
+    run()
 

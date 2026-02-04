@@ -34,4 +34,21 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from vault.vault_manager import VaultManager
 
+
+def run():
+    vault = VaultManager("vault.enc",
+                         "StrongMasterPassword123!")
+    vault.load_vault()
+
+    password = vault.retrieve_password("gmail",
+                                    "alice@gmail.com")
+    if password:
+        print("🔒 Password:", password)
+    else:
+        print("❌ Entry not found")
+
+
+if __name__ == "__main__":
+    run()

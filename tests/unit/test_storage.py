@@ -34,4 +34,19 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+import pytest
+from storage.secure_file import SecureFileStorage
 
+
+def test_secure_file_write_read(tmp_path):
+    file_path = tmp_path / "vault.enc"
+    storage = SecureFileStorage(str(file_path))
+
+    data = b"encrypted_data"
+    storage.write(data)
+
+    read_data = storage.read()
+    assert read_data == data
+
+    storage.delete()
+    assert storage.read() is None

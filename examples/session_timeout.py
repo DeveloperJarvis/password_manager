@@ -34,4 +34,33 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+import time
+from session.session_manager import SessionManager
+from session.timeout import SessionTimeoutPolicy
+
+
+def run():
+    timeout_policy = SessionTimeoutPolicy(
+        timeout_seconds=2
+    )
+    session = SessionManager(timeout_policy)
+    
+    # create a fake session to text timeout
+    from key_management.master_key import MasterKey
+    session_id = session.create_session(
+        user_id="alice",
+        master_key=MasterKey(b"dummy_key")
+    )
+
+    print("Session active:",
+          session.get_master_key(session_id) is not None)
+    
+    time.sleep(3)
+
+    print("Session active after timeout:",
+          session.get_master_key(session_id) is not None)
+
+
+if __name__ == "__main__":
+    run()
 

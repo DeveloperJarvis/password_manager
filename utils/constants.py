@@ -30,8 +30,30 @@
 # --------------------------------------------------
 # constants MODULE
 # --------------------------------------------------
-
+"""
+Central place for non-secret constants.
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+import os
 
+
+# Validation limits
+MAX_LABEL_LENGTH = 128
+MAX_PASSWORD_LENGTH = 1024
+
+# Search behaviour
+DEFAULT_SEARCH_LIMIT = 50
+
+# Memory handling
+MEMORY_CLEAR_PASSES = 3
+
+# logging
+PARENT_DIR = os.path.join(
+    os.path.abspath(__file__), "..", ".."
+)
+LOG_DIR = os.path.join(PARENT_DIR, "logs")
+LOG_FILE = os.path.join(LOG_DIR, "password_manager.log")
+LOG_FORMAT = ("[%(asctime)s] [%(levelname)s] %(name)s: "
+              "%(message)s")

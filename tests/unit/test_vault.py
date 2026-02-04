@@ -34,4 +34,24 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+import pytest
+from vault.vault_manager import VaultManager
 
+
+def test_vault_entry_crud(tmp_path):
+    vault_file = tmp_path / "vault.enc"
+    vault = VaultManager(vault_file=vault_file,
+                         master_password="master123")
+    vault.create_vault()
+
+    vault.store_password("service1", "user1", "pass1")
+    password = vault.retrieve_password("service1", "user1")
+    assert password == "pass1"
+
+    vault.update_password("service1", "user1", "newpass")
+    password = vault.retrieve_password("service1", "user1")
+    assert password == "newpass"
+
+    vault.delete_password("service1", "user1")
+    deleted = vault.retrieve_password("service1", "user1")
+    assert deleted is None

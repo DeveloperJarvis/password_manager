@@ -30,8 +30,29 @@
 # --------------------------------------------------
 # metadata MODULE
 # --------------------------------------------------
+"""
+Vault metadata
 
+Metadata is stored seperately from encrypted payload
+It must never contain secrets
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from dataclasses import dataclass
+from typing import Optional
 
+
+# --------------------------------------------------
+# vault metadata
+# --------------------------------------------------
+@dataclass(frozen=True)
+class VaultMetadata:
+    """
+    Non-sensitive vault metadata
+    """
+    version: str
+    created_at: str
+    last_modified: str
+    entry_count: int
+    key_id: Optional[str] = None

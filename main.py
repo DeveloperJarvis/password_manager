@@ -30,8 +30,26 @@
 # --------------------------------------------------
 # main MODULE
 # --------------------------------------------------
+"""
+Main entry point for the Password Manager library
 
+This file demostrates how the core components would be
+wired together in a real application.
+Actual usage is shown in exmaples/ directory
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from config.config import PasswordManagerConfig
 
+
+def main():
+    config = PasswordManagerConfig.load()
+    print("🔒 Password Manager Initailized")
+    print(f"Storage backend: {config.storage_backend}")
+    print(f"KDF algorithm: {config.kdf_algorithm}")
+    print("Ready to accept commands.")
+
+
+if __name__ == "__main__":
+    main()

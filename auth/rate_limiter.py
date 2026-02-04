@@ -30,8 +30,61 @@
 # --------------------------------------------------
 # rate_limiter MODULE
 # --------------------------------------------------
+"""
+Authentication rate limiting.
 
+Project against:
+- Online brute-force attacts
+- Credential stuffing
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+import time
+from collections import defaultdict
 
+
+# --------------------------------------------------
+# auth rate limiter
+# --------------------------------------------------
+class AuthRateLimiter:
+    """
+    Simple in-memory authentication rate limiter.
+    """
+
+    def __init__(
+            self,
+            max_attempts: int = 5,
+            window_seconds: int = 60,
+        ):
+        self._max_attempts = max_attempts
+        self._window = window_seconds
+        self._attempts = defaultdict(list)
+    
+    def allow_attempt(self, user_id: str) -> bool:
+        """
+        Check whether authentication attempt is allowed.
+        """
+        now = time.time()
+        attempts = self._attempts[user_id]
+
+        # Drop expired attempts
+        self._attempts[user_id] = [
+            ts for ts in attempts
+            if now - ts < self._window
+        ]
+
+        return (len(self._attempts[user_id]) 
+                < self._max_attempts)
+    
+    def record_failure(self, user_id: str) -> None:
+        """
+        Record failed authentication attempt.
+        """
+        self._attempts[user_id].append(time.time())
+    
+    def reset(self, user_id: str) -> None:
+        """
+        Clear attempt history on successful login.
+        """
+        self._attempts.pop(user_id, None)

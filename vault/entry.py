@@ -30,8 +30,29 @@
 # --------------------------------------------------
 # entry MODULE
 # --------------------------------------------------
+"""
+Vault entry model.
 
+Represents a single stored secret.
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from dataclasses import dataclass
+from typing import Optional
 
+
+# --------------------------------------------------
+# vault entry
+# --------------------------------------------------
+@dataclass(frozen=True)
+class VaultEntry:
+    """
+    Immutable logical representation of a vault entry.
+
+    Encryption is applied outside this object.
+    """
+
+    label: set
+    encrypted_value: bytes
+    metadata: Optional[dict] = None

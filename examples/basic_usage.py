@@ -34,4 +34,21 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from vault.vault_manager import VaultManager
 
+
+def run():
+    vault = VaultManager(
+        vault_file="vault.enc",
+        master_password="StrongMasterPassword123!"
+    )
+    vault.load_vault()
+
+    vault.store_password("github", "alice", "ghp_secret")
+    password = vault.retrieve_password("github", "alice")
+
+    print("Retrieve password:", password)
+
+
+if __name__ == "__main__":
+    run()

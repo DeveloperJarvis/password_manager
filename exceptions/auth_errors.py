@@ -30,8 +30,29 @@
 # --------------------------------------------------
 # auth_errors MODULE
 # --------------------------------------------------
-
+"""
+Authentication and authorization errors.
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
 
+
+# --------------------------------------------------
+# authentication error
+# --------------------------------------------------
+class AuthenticationError(Exception):
+    """
+    Raised when authentication fails.
+    """
+    pass
+
+
+# --------------------------------------------------
+# authorization error
+# --------------------------------------------------
+class AuthorizationError(Exception):
+    """
+    Raised when access is denied
+    """
+    pass

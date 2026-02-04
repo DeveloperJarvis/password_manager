@@ -34,4 +34,16 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+import pytest
+from auth.authenticator import Authenticator
+from exceptions.auth_errors import AuthenticationError
 
+
+def test_authenticator_success_and_failure():
+    auth = Authenticator()
+    auth.add_user("user1", "password123")
+
+    assert (auth.verify_password("user1", "password123")
+            is True)
+    with pytest.raises(AuthenticationError):
+        auth.verify_password("user1", "wrongpassword")

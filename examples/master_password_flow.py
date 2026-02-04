@@ -34,4 +34,21 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from vault.vault_manager import VaultManager
 
+
+def run():
+    vault = VaultManager("vault.enc",
+                         "OldMasterPassword!")
+    vault.load_vault()
+
+    print("🔑 Rotating master password...")
+    vault.rotate_master_key("NewStrongMasterPassword!")
+
+    # Reload with new password
+    vault.load_vault("NewStrongMasterPassword!")
+    print("✅ Master password rotated successfully")
+
+
+if __name__ == "__main__":
+    run()

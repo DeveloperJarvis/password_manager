@@ -30,8 +30,45 @@
 # --------------------------------------------------
 # key_rotation MODULE
 # --------------------------------------------------
+"""
+Key rotation logic
 
+Allows periodic re-encryption of vault data without
+changing user credentials
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from key_management.master_key import MasterKey
 
+
+# --------------------------------------------------
+# key rotation manager
+# --------------------------------------------------
+class KeyRotationManager:
+    """
+    Coordinates master key rotation
+    """
+
+    def __init__(self, key_store):
+        self._key_store = key_store
+    
+    def rotate(
+            self,
+            old_key: MasterKey,
+            new_key: MasterKey,
+    ) -> None:
+        """
+        Rotate master key
+
+        NOTE:
+        Actual re-encryption of vault data is handled by
+        the vault + storage layers
+        """
+        if not old_key or not new_key:
+            raise ValueError("Both keys required")
+        
+        # Placeholder: rotation orchestration hook
+        # - decrypt with old key
+        # - re-encrypt with new key
+        pass

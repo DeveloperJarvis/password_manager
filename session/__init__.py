@@ -30,8 +30,22 @@
 # --------------------------------------------------
 # __init__ MODULE
 # --------------------------------------------------
+"""
+Session management
 
+Handles:
+- Auhenticated user sessions
+- Automatic expiration
+- In-memory isolation
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from .session_manager import SessionManager
+from .timeout import SessionTimeoutPolicy
 
+
+__all__ = [
+    "SessionManager",
+    "SessionTimeoutPolicy",
+]

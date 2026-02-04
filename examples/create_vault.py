@@ -34,4 +34,17 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from vault.vault_manager import VaultManager
 
+
+def run():
+    vault = VaultManager(
+        vault_file="vault.enc",
+        master_password="StrongMasterPassword123!"
+    )
+    vault.create_vault()
+    print("✅ Vault created successfully")
+
+
+if __name__ == "__main__":
+    run()

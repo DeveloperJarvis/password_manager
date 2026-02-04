@@ -30,8 +30,45 @@
 # --------------------------------------------------
 # backend MODULE
 # --------------------------------------------------
+"""
+Storage backend abstraction
 
+Allows swapping:
+- Local encrypted file
+- Database
+- Cloud storage
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from abc import ABC, abstractmethod
+from typing import Optional
 
+
+# --------------------------------------------------
+# storage backend
+# --------------------------------------------------
+class StorageBackend(ABC):
+    """
+    Abstract storage interface
+    """
+    @abstractmethod
+    def write(self, data: bytes) -> None:
+        """
+        Persist encrypted data
+        """
+        raise NotImplementedError
+
+    @abstractmethod
+    def read(self) -> Optional[bytes]:
+        """
+        Load encrypted data
+        """
+        raise NotImplementedError
+    
+    @abstractmethod
+    def delete(self) -> None:
+        """
+        Remove all persisted data
+        """
+        raise NotImplementedError

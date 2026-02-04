@@ -30,8 +30,25 @@
 # --------------------------------------------------
 # __init__ MODULE
 # --------------------------------------------------
+"""
+Observability layer
 
+Provides:
+- Security audit logging
+- Metrics for security & usage insights
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from .audit_log import audit_event
+from .metrics import (
+    record_event,
+    snapshot_metrics,
+)
 
+
+__all__ = [
+    "audit_event",
+    "record_event",
+    "snapshot_metrics",
+]

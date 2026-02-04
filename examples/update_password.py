@@ -34,4 +34,21 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from vault.vault_manager import VaultManager
 
+
+def run():
+    vault = VaultManager("vault.enc",
+                         "StrongMasterPassword123!")
+    vault.load_vault()
+
+    vault.update_password(
+        service="gmail",
+        username="alice@gmail.com",
+        new_password="new_email_pass"
+    )
+    print("♻️  Password updated")
+
+
+if __name__ == "__main__":
+    run()

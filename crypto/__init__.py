@@ -30,8 +30,28 @@
 # --------------------------------------------------
 # __init__ MODULE
 # --------------------------------------------------
+"""
+Cryptographic primitives
 
+This package MUST be:
+- Auditable
+- Minimal
+- Side-effect free
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from .encryption import encrypt, decrypt
+from .integrity import compute_mac, verify_mac
+from .key_derivation import derive_key
+from .random import secure_random_bytes
 
+
+__all__ = [
+    "encrypt",
+    "decrypt",
+    "compute_mac",
+    "verify_mac",
+    "derive_key",
+    "secure_random_bytes",
+]

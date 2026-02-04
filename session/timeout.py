@@ -30,8 +30,31 @@
 # --------------------------------------------------
 # timeout MODULE
 # --------------------------------------------------
-
+"""
+Session timeout policy
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from time import time
 
+
+# --------------------------------------------------
+# session timeout policy
+# --------------------------------------------------
+class SessionTimeoutPolicy:
+    """
+    Defines session expiration rules
+    """
+
+    def __init__(self, timeout_seconds: int):
+        if timeout_seconds <= 0:
+            raise ValueError("timeout must be > 0")
+        
+        self._timeout = timeout_seconds
+    
+    def is_expired(self, last_access_time: float) -> bool:
+        """
+        Check whether a session is expired
+        """
+        return (time() - last_access_time) > self._timeout

@@ -30,8 +30,24 @@
 # --------------------------------------------------
 # __init__ MODULE
 # --------------------------------------------------
+"""
+Key management layer
 
+Responsible for:
+- Master key handling
+- Key storage
+- Key rotation policies
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from .master_key import MasterKey
+from .key_store import KeyStore
+from .key_rotation import KeyRotationManager
 
+
+__all__ = [
+    "MasterKey",
+    "KeyStore",
+    "KeyRotationManager",
+]

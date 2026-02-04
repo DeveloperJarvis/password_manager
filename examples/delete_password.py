@@ -34,4 +34,17 @@
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from vault.vault_manager import VaultManager
 
+
+def run():
+    vault = VaultManager("vault.enc",
+                         "StrongMasterPassword123!")
+    vault.load_vault()
+
+    vault.delete_password("gmail", "alice@gmail.com")
+    print("🗑️ Password deleted")
+
+
+if __name__ == "__main__":
+    run()

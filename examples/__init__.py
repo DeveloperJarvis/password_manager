@@ -30,7 +30,12 @@
 # --------------------------------------------------
 # __init__ MODULE
 # --------------------------------------------------
+"""
+Examples demostrating common Password Manager workflows
 
+Run any example directly:
+    python examples/basic_usage.py
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------

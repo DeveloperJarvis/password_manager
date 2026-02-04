@@ -30,8 +30,35 @@
 # --------------------------------------------------
 # validation MODULE
 # --------------------------------------------------
-
+"""
+Input validation helpers.
+"""
 # --------------------------------------------------
 # imports
 # --------------------------------------------------
+from utils.constants import (
+    MAX_LABEL_LENGTH,
+    MAX_PASSWORD_LENGTH,
+)
 
+
+def validate_label(label: str) -> None:
+    """
+    Validate vault entry label / identifier.
+    """
+    if not label:
+        raise ValueError("Label must not be empty")
+    
+    if len(label) > MAX_LABEL_LENGTH:
+        raise ValueError("Label too long")
+
+
+def validate_password(password: str) -> None:
+    """
+    Validate password before encryption.
+    """
+    if not password:
+        raise ValueError("Password must not be empty")
+
+    if len(password) > MAX_PASSWORD_LENGTH:
+        raise ValueError("Password too long")
